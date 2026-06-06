@@ -1,0 +1,20 @@
+[Unit]
+Description=BP Agro Botanist — Dashboard API & Rain Integration
+After=network.target
+
+[Service]
+User=ubuntu
+Group=www-data
+WorkingDirectory=/home/ubuntu/bp-agro-botanist/api
+EnvironmentFile=/home/ubuntu/bp-agro-botanist/.env
+Environment="PATH=/home/ubuntu/bp-agro-botanist/venv/bin"
+ExecStart=/home/ubuntu/bp-agro-botanist/venv/bin/gunicorn \
+    --workers 2 \
+    --bind 0.0.0.0:5002 \
+    --timeout 60 \
+    app:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

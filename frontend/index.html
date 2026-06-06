@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BP Agro — Botanist Dashboard</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600;700&display=swap');
+:root{
+  --ink:#0f1a0f;--paper:#f7f5f0;--sage:#3a7d44;--sage2:#2d6136;
+  --cream:#eae8e0;--amber:#c8902a;--red:#c0392b;--sky:#1a6896;
+  --surface:#fff;--border:#ddd8ce;--muted:#888;--purple:#7b1fa2;
+  --sidebar-w:240px;--topbar-h:52px;
+  --font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:var(--font);background:var(--paper);color:var(--ink);font-size:13px;height:100vh;overflow:hidden;display:flex;flex-direction:column;}
+
+/* ── TOPBAR ── */
+.topbar{height:var(--topbar-h);background:var(--ink);display:flex;align-items:center;padding:0 20px;gap:14px;z-index:300;flex-shrink:0;}
+.logo{font-weight:700;font-size:15px;color:#fff;letter-spacing:-.02em;white-space:nowrap;}
+.logo span{color:#6fcf7a;}
+.tsep{width:1px;height:20px;background:rgba(255,255,255,.15);}
+.search-wrap{flex:1;max-width:340px;position:relative;}
+.search-inp{width:100%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:6px;padding:6px 12px 6px 30px;color:#fff;font-size:12px;font-family:var(--font);outline:none;}
+.search-inp::placeholder{color:rgba(255,255,255,.35);}
+.search-inp:focus{border-color:rgba(110,207,122,.5);}
+.si{position:absolute;left:9px;top:50%;transform:translateY(-50%);font-size:11px;opacity:.4;}
+.sr{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--ink);border:1px solid rgba(255,255,255,.12);border-radius:8px;z-index:500;display:none;max-height:260px;overflow-y:auto;}
+.sr.open{display:block;}
+.sri{padding:8px 13px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.06);}
+.sri:hover{background:rgba(255,255,255,.06);}
+.sri-l{color:#fff;font-size:12px;font-weight:500;}
+.sri-s{color:rgba(255,255,255,.38);font-size:10px;font-family:var(--mono);}
+.cfilter{display:flex;align-items:center;gap:7px;}
+.cfilter label{color:rgba(255,255,255,.4);font-size:10px;font-family:var(--mono);letter-spacing:1px;text-transform:uppercase;white-space:nowrap;}
+.csel{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:6px;color:#fff;font-size:11px;font-family:var(--font);padding:5px 10px;outline:none;cursor:pointer;}
+.csel option{background:#1a2a1a;color:#fff;}
+.wbadge{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:5px 10px;cursor:pointer;white-space:nowrap;}
+.wbadge:hover{background:rgba(255,255,255,.1);}
+
+/* ── BREADCRUMB ── */
+.bc{display:flex;align-items:center;gap:6px;padding:0 20px;height:32px;background:var(--cream);border-bottom:1px solid var(--border);font-size:11px;font-family:var(--mono);flex-shrink:0;}
+.bci{color:var(--muted);cursor:pointer;}
+.bci:hover{color:var(--sage);}
+.bci.active{color:var(--ink);font-weight:500;}
+.bcsep{color:var(--border);font-size:10px;}
+
+/* ── PAGES ── */
+.page{display:none;flex:1;overflow:hidden;}
+.page.active{display:flex;flex-direction:column;}
+
+/* ── KPI STRIP ── */
+.kpi-strip{display:flex;gap:10px;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;}
+.kpi-box{flex:1;background:var(--paper);border:1px solid var(--border);border-radius:8px;padding:11px 13px;}
+.kpi-num{font-size:22px;font-weight:700;line-height:1;}
+.kpi-lbl{font-family:var(--mono);font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-top:3px;}
+
+/* ── HOME ── */
+.home-body{display:flex;flex:1;overflow:hidden;}
+.home-left{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+.home-map{flex:0 0 280px;position:relative;background:#e8f4f8;}
+#world-map{width:100%;height:100%;}
+.home-table-wrap{flex:1;overflow:auto;padding:14px 20px;}
+.sec-title{font-family:var(--mono);font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;}
+.count-badge{background:var(--sage);color:#fff;border-radius:10px;padding:2px 8px;font-size:9px;}
+.farm-tbl{width:100%;border-collapse:collapse;}
+.farm-tbl th{background:var(--cream);padding:7px 11px;text-align:left;font-family:var(--mono);font-size:8px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);border-bottom:2px solid var(--border);white-space:nowrap;position:sticky;top:0;}
+.farm-tbl td{padding:8px 11px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.farm-tbl tr:hover td{background:#f0ede5;cursor:pointer;}
+.ctag{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:500;}
+.cdot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.fnl{font-weight:600;color:var(--ink);}
+.fnl:hover{color:var(--sage);text-decoration:underline;cursor:pointer;}
+.cnl{color:var(--sky);cursor:pointer;}
+.cnl:hover{text-decoration:underline;}
+.nbar{display:flex;align-items:center;gap:7px;}
+.nbar-i{height:4px;background:var(--sage);border-radius:2px;min-width:2px;}
+.tpill{display:inline-block;padding:2px 7px;border-radius:10px;font-family:var(--mono);font-size:9px;font-weight:500;}
+.tcomm{background:#e8f5e9;color:#2e7d32;}
+.thome{background:#fff8e1;color:#f57f17;}
+.map-wp{position:absolute;top:10px;right:10px;z-index:400;background:rgba(255,255,255,.95);border:1px solid var(--border);border-radius:10px;padding:11px 13px;min-width:150px;}
+.mwp-t{font-family:var(--mono);font-size:8px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:7px;}
+.mwp-r{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 0;font-size:10px;}
+
+/* ── FARM PAGE ── */
+.farm-body{display:flex;flex:1;overflow:hidden;}
+.farm-sidenav{width:var(--sidebar-w);background:var(--surface);border-right:1px solid var(--border);overflow-y:auto;flex-shrink:0;display:flex;flex-direction:column;}
+.sn-hdr{padding:13px 15px;border-bottom:1px solid var(--border);}
+.sn-clt{font-family:var(--mono);font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:3px;}
+.sn-cltn{font-weight:600;font-size:12px;}
+.sn-farm{padding:8px 15px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:background .1s;border-left:3px solid transparent;}
+.sn-farm:hover{background:var(--paper);}
+.sn-farm.active{background:#e8f5e9;border-left-color:var(--sage);}
+.sn-fn{font-size:11px;font-weight:500;line-height:1.2;}
+.sn-fm{font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:1px;}
+.farm-main{flex:1;overflow:auto;padding:18px 20px;}
+.farm-hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px;gap:12px;flex-wrap:wrap;}
+.farm-title{font-size:20px;font-weight:700;letter-spacing:-.02em;}
+.farm-sub{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:3px;}
+.ctrl-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;}
+.cl{font-family:var(--mono);font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:3px;}
+.cs{border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:11px;font-family:var(--font);background:var(--surface);outline:none;cursor:pointer;}
+.cs:focus{border-color:var(--sage);}
+
+/* ── TOGGLE TABS ── */
+.view-toggle{display:flex;gap:0;margin-bottom:16px;border:1px solid var(--border);border-radius:8px;overflow:hidden;width:fit-content;}
+.vt-btn{padding:8px 20px;font-size:12px;font-weight:500;cursor:pointer;background:var(--surface);border:none;outline:none;transition:all .15s;font-family:var(--font);color:var(--muted);border-right:1px solid var(--border);}
+.vt-btn:last-child{border-right:none;}
+.vt-btn.active{background:var(--ink);color:#fff;}
+.vt-btn:hover:not(.active){background:var(--cream);}
+.farm-view{display:none;}
+.farm-view.active{display:block;}
+
+/* ── FARM SUMMARY TABLE ── */
+.sum-panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:16px;}
+.sum-panel-hdr{padding:14px 18px;background:var(--cream);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.sum-panel-title{font-weight:600;font-size:14px;}
+.sum-tbl{width:100%;border-collapse:collapse;}
+.sum-tbl th{padding:9px 14px;text-align:left;font-family:var(--mono);font-size:8px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);border-bottom:2px solid var(--border);background:var(--paper);white-space:nowrap;}
+.sum-tbl td{padding:9px 14px;border-bottom:1px solid var(--border);vertical-align:middle;font-size:12px;}
+.sum-tbl tr:hover td{background:#f9f7f3;cursor:pointer;}
+.sum-tbl tr:last-child td{border-bottom:none;}
+.alert-bar-wrap{display:flex;align-items:center;gap:6px;}
+.alert-bar-track{flex:1;height:6px;background:#f0ede5;border-radius:3px;overflow:hidden;min-width:60px;}
+.alert-bar-fill{height:100%;border-radius:3px;transition:width .3s;}
+.zone-status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px;}
+.param-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:10px;font-size:9px;font-family:var(--mono);font-weight:500;margin:1px;}
+.pb-crit{background:#fdecea;color:#c62828;}
+.pb-imp{background:#fff8e1;color:#e65100;}
+.pb-ok{background:#e8f5e9;color:#2e7d32;}
+.sum-sparkline{display:flex;align-items:flex-end;gap:2px;height:20px;}
+.spark-bar{width:4px;background:var(--sage);border-radius:1px;opacity:.7;transition:background .2s;}
+.spark-bar.alert{background:var(--red);}
+
+/* ── HEATMAP ── */
+.hm-wrap{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;}
+.hm-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.hm-title{font-weight:600;font-size:14px;}
+.hm-hint{font-size:10px;color:var(--muted);font-family:var(--mono);}
+.hm-grid{display:grid;width:100%;}
+.hm-wrap{contain:layout;}
+.zc{cursor:pointer;transition:transform .08s,box-shadow .08s;border-radius:1px;}
+.zc:hover{transform:scale(1.25);box-shadow:0 2px 6px rgba(0,0,0,.25);z-index:10;position:relative;}
+.zc.sel{outline:2px solid var(--ink);outline-offset:1px;}
+.hm-leg{display:flex;align-items:center;gap:10px;margin-top:12px;}
+.hm-ll{font-family:var(--mono);font-size:9px;color:var(--muted);}
+.hm-sc{display:flex;justify-content:space-between;width:120px;margin-top:2px;}
+.hm-sc span{font-family:var(--mono);font-size:8px;color:var(--muted);}
+.apills{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px;}
+.apill{display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:12px;font-size:10px;font-weight:500;cursor:pointer;border:1px solid transparent;transition:all .12s;}
+.apill.crit{background:#fdecea;color:#c62828;border-color:#f9a8a8;}
+.apill.imp{background:#fff8e1;color:#ef6c00;border-color:#ffcc80;}
+.apill.info{background:#f3e5f5;color:#7b1fa2;border-color:#ce93d8;}
+.apill.sel{box-shadow:0 0 0 2px var(--ink);}
+
+/* ── ZONE PAGE ── */
+.zone-body{flex:1;overflow:auto;padding:18px 22px;}
+
+/* Zone header bar */
+.zone-hdr{display:flex;align-items:flex-start;gap:16px;margin-bottom:20px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--border);}
+.zone-badge{background:var(--ink);color:#fff;padding:4px 12px;border-radius:6px;font-family:var(--mono);font-size:11px;font-weight:500;white-space:nowrap;}
+.zone-meta{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;}
+.zm-item{display:flex;flex-direction:column;gap:1px;}
+.zm-key{font-family:var(--mono);font-size:8px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);}
+.zm-val{font-size:13px;font-weight:600;}
+
+/* Readings strip */
+.readings-strip{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;}
+.rc{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:9px 12px;text-align:center;min-width:82px;}
+.rc.hi{border-color:#f9a8a8;background:#fdecea;}
+.rc.lo{border-color:#90caf9;background:#e3f2fd;}
+.rc-val{font-size:16px;font-weight:700;line-height:1;}
+.rc-unit{font-family:var(--mono);font-size:7px;color:var(--muted);margin-top:1px;}
+.rc-param{font-family:var(--mono);font-size:7px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-top:3px;}
+
+/* Zone layout — 3 columns */
+.zone-layout{display:grid;grid-template-columns:1fr 1fr 320px;gap:16px;}
+@media(max-width:1100px){.zone-layout{grid-template-columns:1fr 320px;}}
+@media(max-width:800px){.zone-layout{grid-template-columns:1fr;}}
+
+.zpanel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;}
+.zp-title{font-weight:600;font-size:13px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;}
+.zp-hint{font-size:10px;color:var(--muted);font-family:var(--mono);}
+
+/* Alert summary in zone */
+.zone-alert-tbl{width:100%;border-collapse:collapse;margin-top:6px;}
+.zone-alert-tbl th{font-family:var(--mono);font-size:8px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);padding:5px 8px;border-bottom:1px solid var(--border);text-align:left;}
+.zone-alert-tbl td{padding:7px 8px;border-bottom:1px solid var(--border);font-size:11px;}
+.zone-alert-tbl tr:last-child td{border-bottom:none;}
+.tier-dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:5px;}
+
+/* Chart controls */
+.zone-ctrls{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;}
+.zctrl{display:flex;flex-direction:column;gap:2px;}
+.chart-wrap{position:relative;height:190px;}
+.occ-note{display:flex;align-items:center;gap:5px;margin-top:8px;font-size:10px;color:var(--red);}
+.opt-info{margin-top:10px;padding:8px 10px;background:var(--paper);border-radius:6px;font-family:var(--mono);font-size:9px;color:var(--muted);}
+
+/* Near / Group zones */
+.similar-item{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid var(--border);cursor:pointer;}
+.similar-item:last-child{border-bottom:none;}
+.similar-item:hover .si-name{color:var(--sage);}
+.si-badge{width:30px;height:30px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:8px;font-weight:500;flex-shrink:0;}
+.si-info{flex:1;min-width:0;}
+.si-name{font-weight:600;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.si-sub{font-size:9px;color:var(--muted);font-family:var(--mono);margin-top:1px;}
+.prox-tag{font-size:9px;font-weight:600;padding:2px 6px;border-radius:8px;white-space:nowrap;}
+.pt-near{background:#e8f5e9;color:#2e7d32;}
+.pt-mid{background:#fff8e1;color:#f57f17;}
+.pt-far{background:#f5f5f5;color:#757575;}
+
+/* Group section */
+.group-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:12px;font-size:10px;background:var(--paper);border:1px solid var(--border);cursor:pointer;margin:3px;transition:all .12s;}
+.group-chip:hover{border-color:var(--sage);background:#f0f8f1;}
+.group-chip.active-chip{background:var(--ink);color:#fff;border-color:var(--ink);}
+
+/* ── Local 4x4 neighbourhood grid ── */
+.local-grid-wrap{margin-bottom:14px;}
+.local-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:100%;}
+.lg-cell{border-radius:6px;padding:6px 4px;text-align:center;cursor:pointer;transition:transform .12s,box-shadow .12s;position:relative;border:1px solid transparent;}
+.lg-cell:hover{transform:scale(1.06);box-shadow:0 3px 10px rgba(0,0,0,.15);z-index:5;}
+.lg-cell.lg-focal{border:2px solid var(--ink)!important;box-shadow:0 0 0 3px rgba(15,26,15,.15);}
+.lg-cell.lg-empty{background:var(--paper)!important;border:1px dashed var(--border)!important;cursor:default;pointer-events:none;}
+.lg-cell.lg-empty:hover{transform:none;box-shadow:none;}
+.lg-zone-code{font-family:var(--mono);font-size:9px;font-weight:600;line-height:1.1;margin-bottom:2px;}
+.lg-zone-crop{font-size:8px;color:inherit;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.lg-alert-dots{display:flex;justify-content:center;gap:2px;margin-top:4px;flex-wrap:wrap;min-height:6px;}
+.lg-dot{width:5px;height:5px;border-radius:50%;}
+.lg-compass{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin-bottom:6px;padding:0 2px;}
+.lg-compass-label{font-family:var(--mono);font-size:8px;color:var(--muted);text-align:center;padding:1px 0;}
+.lg-legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid var(--border);}
+.lg-leg-item{display:flex;align-items:center;gap:4px;font-family:var(--mono);font-size:9px;color:var(--muted);}
+.lg-leg-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
+.lg-analysis{margin-top:10px;padding:8px 10px;background:var(--paper);border-radius:6px;font-size:10px;line-height:1.5;}
+.lg-analysis-title{font-family:var(--mono);font-size:8px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:5px;}
+.lg-tag{display:inline-block;padding:2px 7px;border-radius:10px;font-size:9px;margin:2px;};background:rgba(15,26,15,.95);color:#fff;padding:7px 11px;border-radius:8px;font-size:10px;font-family:var(--mono);pointer-events:none;z-index:1000;display:none;line-height:1.6;border:1px solid rgba(255,255,255,.1);}
+
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+</style>
+</head>
+<body>
+<div id="zt"></div>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">BP<span>Agro</span></div><div class="tsep"></div>
+  <div class="search-wrap">
+    <span class="si">🔍</span>
+    <input class="search-inp" id="si" type="text" placeholder="Search farm or client…" oninput="onSearch(this.value)" onblur="setTimeout(()=>closeSR(),150)">
+    <div class="sr" id="sr"></div>
+  </div>
+  <div class="cfilter"><label>Client</label>
+    <select class="csel" id="csel" onchange="filterClient(this.value)"><option value="">All clients</option></select>
+  </div>
+  <div class="tsep"></div>
+  <div class="wbadge" onclick="toggleWP()">
+    <span id="wi">⛅</span><span style="color:rgba(255,255,255,.6);font-size:11px;font-family:var(--mono)" id="wl">Weather</span>
+    <span style="color:#fff;font-weight:600;font-size:12px" id="wt">—</span>
+  </div>
+  <div style="margin-left:auto;font-family:var(--mono);font-size:10px;color:rgba(255,255,255,.3)" id="clk"></div>
+</div>
+
+<!-- BREADCRUMB -->
+<div class="bc">
+  <span class="bci" id="bc0" onclick="goHome()">🏠 All Farms</span>
+  <span class="bcsep" id="bs1" style="display:none">›</span>
+  <span class="bci" id="bc1" style="display:none"></span>
+  <span class="bcsep" id="bs2" style="display:none">›</span>
+  <span class="bci active" id="bc2" style="display:none"></span>
+</div>
+
+<!-- ══════════════ HOME PAGE ══════════════ -->
+<div class="page active" id="page-home">
+  <div class="kpi-strip">
+    <div class="kpi-box"><div class="kpi-num" id="k-cli">8</div><div class="kpi-lbl">Clients</div></div>
+    <div class="kpi-box"><div class="kpi-num" id="k-far">30</div><div class="kpi-lbl">Farms</div></div>
+    <div class="kpi-box"><div class="kpi-num" id="k-nod">300</div><div class="kpi-lbl">Total Nodes</div></div>
+    <div class="kpi-box"><div class="kpi-num" id="k-alt" style="color:var(--red)">0</div><div class="kpi-lbl">Active Alerts</div></div>
+    <div class="kpi-box"><div class="kpi-num" id="k-cri" style="color:var(--amber)">0</div><div class="kpi-lbl">Critical</div></div>
+    <div class="kpi-box"><div class="kpi-num" id="k-sent" style="color:var(--sky)">0</div><div class="kpi-lbl">Alerts Sent</div></div>
+  </div>
+  <div class="home-body">
+    <div class="home-left">
+      <div class="home-map">
+        <div id="world-map"></div>
+        <div class="map-wp" id="mwp" style="display:none">
+          <div class="mwp-t">// Live Weather</div>
+          <div id="mwp-rows"></div>
+        </div>
+      </div>
+      <div class="home-table-wrap">
+        <div class="sec-title">Farm Directory<span class="count-badge" id="fcb">30 farms</span></div>
+        <table class="farm-tbl">
+          <thead><tr>
+            <th>Farm Name</th><th>Client</th><th>Type</th><th>Crop</th>
+            <th>Nodes</th><th>Gateway</th><th>Acquired</th>
+            <th>Alerts Sent</th><th>Critical</th>
+          </tr></thead>
+          <tbody id="ftb"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ FARM PAGE ══════════════ -->
+<div class="page" id="page-farm">
+  <div class="farm-body">
+    <nav class="farm-sidenav">
+      <div class="sn-hdr">
+        <div class="sn-clt">Client</div>
+        <div class="sn-cltn" id="sn-cn">—</div>
+      </div>
+      <div id="sn-farms"></div>
+    </nav>
+    <div class="farm-main">
+      <div class="farm-hdr">
+        <div>
+          <div class="farm-title" id="fp-title">Farm</div>
+          <div class="farm-sub" id="fp-sub">—</div>
+        </div>
+        <div class="ctrl-row" id="farm-ctrls">
+          <!-- populated dynamically based on active view -->
+        </div>
+      </div>
+
+      <!-- Toggle tabs -->
+      <div class="view-toggle">
+        <button class="vt-btn active" id="vt-sum" onclick="switchFarmView('summary')">📊 Zonal Summary</button>
+        <button class="vt-btn" id="vt-hm" onclick="switchFarmView('heatmap')">🔥 Occurrence Heatmap</button>
+      </div>
+
+      <!-- VIEW A: Zonal Summary -->
+      <div class="farm-view active" id="fv-summary">
+        <div class="sum-panel">
+          <div class="sum-panel-hdr">
+            <div class="sum-panel-title">Zone Alert Summary</div>
+            <div style="font-family:var(--mono);font-size:9px;color:var(--muted)" id="sum-meta"></div>
+          </div>
+          <table class="sum-tbl" id="sum-tbl">
+            <thead><tr>
+              <th>Zone</th><th>Crop</th><th>Status</th>
+              <th>Active Alerts</th><th>Alert Types</th>
+              <th>Moisture</th><th>pH</th><th>Temp</th><th>NPK Trend</th>
+            </tr></thead>
+            <tbody id="sum-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- VIEW B: Heatmap -->
+      <div class="farm-view" id="fv-heatmap">
+        <div class="apills" id="ap"></div>
+        <div class="hm-wrap">
+          <div class="hm-hdr">
+            <div class="hm-title">Occurrence Heatmap — All Zones</div>
+            <div class="hm-hint" id="hm-meta2">Click any zone to inspect</div>
+          </div>
+          <div class="hm-grid" id="hm-grid"></div>
+          <div class="hm-leg">
+            <span class="hm-ll">0</span>
+            <div><canvas id="hm-grad" width="120" height="6" style="display:block;border-radius:3px"></canvas>
+              <div class="hm-sc"><span>Few</span><span id="hm-max">max</span></div></div>
+            <span class="hm-ll">High</span>
+            <span style="margin-left:14px;font-family:var(--mono);font-size:9px;color:var(--muted)" id="hm-info"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ ZONE PAGE ══════════════ -->
+<div class="page" id="page-zone">
+  <div class="zone-body">
+    <!-- Zone header -->
+    <div class="zone-hdr">
+      <span class="zone-badge" id="z-badge">ZONE —</span>
+      <div class="zone-meta">
+        <div class="zm-item"><span class="zm-key">Crop</span><span class="zm-val" id="z-crop">—</span></div>
+        <div class="zm-item"><span class="zm-key">Farm</span><span class="zm-val" id="z-farm">—</span></div>
+        <div class="zm-item"><span class="zm-key">Position</span><span class="zm-val" id="z-pos">—</span></div>
+        <div class="zm-item"><span class="zm-key">Active Alerts</span><span class="zm-val" style="color:var(--red)" id="z-alc">0</span></div>
+        <div class="zm-item"><span class="zm-key">Alerts Sent (30d)</span><span class="zm-val" style="color:var(--sky)" id="z-sent">0</span></div>
+      </div>
+    </div>
+
+    <!-- Current readings strip -->
+    <div class="readings-strip" id="z-readings"></div>
+
+    <!-- Three-column layout -->
+    <div class="zone-layout">
+
+      <!-- Col 1: Alert summary + 30-day chart -->
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <!-- Alert summary -->
+        <div class="zpanel">
+          <div class="zp-title">Alert Summary <span class="zp-hint">Last 30 days</span></div>
+          <table class="zone-alert-tbl" id="z-alert-tbl">
+            <thead><tr><th>Type</th><th>Tier</th><th>Count</th><th>Last Fired</th></tr></thead>
+            <tbody id="z-alert-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- 30-day trend chart -->
+        <div class="zpanel">
+          <div class="zp-title">30-Day Attribute Trend <span class="zp-hint" id="z-chart-hint">Red = out of range</span></div>
+          <div class="zone-ctrls">
+            <div class="zctrl">
+              <span class="cl">Alert Type</span>
+              <select class="cs" id="z-at" onchange="onZAT()">
+                <option value="">All Types</option>
+                <option value="low_moisture">Low Moisture</option>
+                <option value="high_moisture">High Moisture</option>
+                <option value="low_ph">Low pH</option>
+                <option value="high_ph">High pH</option>
+                <option value="low_nitrogen">Low Nitrogen</option>
+                <option value="high_nitrogen">High Nitrogen</option>
+                <option value="low_phosphorus">Low Phosphorus</option>
+                <option value="low_potassium">Low Potassium</option>
+                <option value="high_temperature">High Temperature</option>
+                <option value="low_temperature">Low Temperature</option>
+                <option value="high_ec">High EC</option>
+              </select>
+            </div>
+            <div class="zctrl">
+              <span class="cl">Attribute</span>
+              <select class="cs" id="z-attr" onchange="renderZChart()">
+                <option value="moisture">Moisture (%)</option>
+                <option value="temperature">Temperature (°C)</option>
+                <option value="ph">pH</option>
+                <option value="ec">EC (mS/cm)</option>
+                <option value="nitrogen">Nitrogen</option>
+                <option value="phosphorus">Phosphorus</option>
+                <option value="potassium">Potassium</option>
+              </select>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="z-chart"></canvas></div>
+          <div class="occ-note" id="occ-note" style="display:none"><span>🔴</span><span id="occ-txt"></span></div>
+          <div class="opt-info" id="opt-info"></div>
+        </div>
+      </div>
+
+      <!-- Col 2: Near zones + group zones -->
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <!-- Nearby zones behaving alike -->
+        <div class="zpanel">
+          <div class="zp-title">Nearby Zones — Same Pattern <span class="zp-hint">Sorted by proximity</span></div>
+          <div id="near-zones"></div>
+        </div>
+        <!-- Other zone groups behaving alike -->
+        <div class="zpanel">
+          <div class="zp-title">Other Zones — Similar Behaviour <span class="zp-hint">Across the whole farm</span></div>
+          <div style="margin-bottom:10px;font-size:10px;color:var(--muted);font-family:var(--mono)" id="group-desc"></div>
+          <div id="group-chips"></div>
+          <div id="group-zones" style="margin-top:10px"></div>
+        </div>
+      </div>
+
+      <!-- Col 3: Local 4×4 neighbourhood + farm context -->
+      <div class="zpanel" style="align-self:start;">
+
+        <!-- LOCAL 4×4 GRID -->
+        <div class="zp-title">
+          Local Neighbourhood
+          <span class="zp-hint">4×4 centred on zone</span>
+        </div>
+        <div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-bottom:10px" id="lg-subtitle"></div>
+
+        <!-- Column compass labels -->
+        <div class="lg-compass" id="lg-compass"></div>
+
+        <!-- The 4×4 grid -->
+        <div class="local-grid" id="local-grid"></div>
+
+        <!-- Row labels (W / zone / E) rendered as overlay via absolute — simpler: put them below -->
+        <div class="lg-legend">
+          <div class="lg-leg-item"><div class="lg-leg-dot" style="background:#0f1a0f"></div>Selected zone</div>
+          <div class="lg-leg-item"><div class="lg-leg-dot" style="background:#e8f5e9;border:1px solid #bdbdbd"></div>Clear</div>
+          <div class="lg-leg-item"><div class="lg-leg-dot" style="background:#ffab00"></div>Important</div>
+          <div class="lg-leg-item"><div class="lg-leg-dot" style="background:#c0392b"></div>Critical</div>
+        </div>
+
+        <!-- Auto analysis of the local area -->
+        <div class="lg-analysis" id="lg-analysis"></div>
+
+        <!-- Divider -->
+        <div style="margin:14px 0 10px;border-top:1px solid var(--border);"></div>
+
+        <!-- Farm-wide mini heatmap (compact) -->
+        <div class="zp-title">Farm Context <span class="zp-hint">Full farm · zone highlighted</span></div>
+        <div class="hm-grid" id="z-mini-hm" style="margin-bottom:6px;"></div>
+        <div style="font-family:var(--mono);font-size:9px;color:var(--muted)" id="z-mini-lbl"></div>
+
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// API CONFIG
+// ═══════════════════════════════════════════════════════════
+// Point to the BP-Agro-Botanist Flask service (port 5002).
+// In production, replace with your EC2/ELB hostname:
+//   const API_BASE = 'https://api.bpagro.io';
+const API_BASE = window.BP_AGRO_API || 'http://localhost:5002';
+
+// Palette for auto-assigning colours to clients loaded from the API
+const CLIENT_PALETTE = [
+  '#2196F3','#4CAF50','#9C27B0','#FF9800','#00BCD4',
+  '#E91E63','#795548','#607D8B','#F9A825','#E53935',
+  '#00897B','#F44336','#3F51B5','#009688','#FF5722',
+];
+
+// ═══════════════════════════════════════════════════════════
+// DATA  (populated from API on init — not hardcoded)
+// ═══════════════════════════════════════════════════════════
+let CLIENTS = [];   // {id, name, type, color}
+let FARMS   = [];   // {id, cid, name, crop, nodes, gw, lat, lon, acquired}
+
+// Zone cache populated by API: farm_id → zone[]
+// Falls back to genZones() for farms not yet in cache
+const _API_ZONES = {};
+
+// ── API helpers ───────────────────────────────────────────
+async function apiFetch(path) {
+  const r = await fetch(API_BASE + path);
+  if (!r.ok) throw new Error(`${path} → ${r.status}`);
+  return r.json();
+}
+
+// Assign a stable colour to a client_id
+function clientColor(cid) {
+  const idx = Math.abs([...cid].reduce((h,c)=>((h<<5)-h+c.charCodeAt(0))|0, 0)) % CLIENT_PALETTE.length;
+  return CLIENT_PALETTE[idx];
+}
+
+// Load farms + build CLIENTS/FARMS from /api/botanist/farms
+async function loadFarmsFromAPI() {
+  try {
+    const data = await apiFetch('/api/botanist/farms');
+    const apiFarms = data.farms || [];
+
+    // Build FARMS array
+    FARMS = apiFarms.map(f => ({
+      id:       f.farm_id,
+      cid:      f.client_id,
+      name:     f.farm_name || f.farm_id,
+      crop:     f.primary_crop || 'mixed',
+      nodes:    f.sensor_count || 0,
+      gw:       f.gateway_type || '—',
+      lat:      parseFloat(f.latitude  || 0),
+      lon:      parseFloat(f.longitude || 0),
+      acquired: f.created_at ? f.created_at.slice(0,10) : '—',
+      zoneCount: f.zone_count || 0,
+    }));
+
+    // Build CLIENTS from unique client_ids
+    const clientMap = {};
+    FARMS.forEach(f => {
+      if (!clientMap[f.cid]) {
+        clientMap[f.cid] = {
+          id:    f.cid,
+          name:  f.client_name || f.cid,
+          type:  f.nodes > 20 ? 'commercial_large'
+               : f.nodes > 5  ? 'commercial_medium'
+               :                 'home_farmer',
+          color: clientColor(f.cid),
+        };
+      }
+    });
+    CLIENTS = Object.values(clientMap);
+
+    // Attach correct client names if present in farm data
+    // (the botanist /farms endpoint may include client_name via JOIN)
+    apiFarms.forEach(f => {
+      const c = clientMap[f.client_id];
+      if (c && f.client_name) c.name = f.client_name;
+    });
+
+    // Re-resolve farm types now that we have client data
+    FARMS.forEach(f => {
+      const c = clientMap[f.cid];
+      if (c) f.clientType = c.type;
+    });
+
+  } catch (err) {
+    console.warn('BP-Agro API unavailable — running in offline/demo mode.', err);
+    // Leave CLIENTS/FARMS empty; UI will show empty state
+  }
+}
+
+// Load zones for a farm from API, caching result
+async function loadZonesFromAPI(fid) {
+  if (_API_ZONES[fid]) return _API_ZONES[fid];
+  try {
+    const data = await apiFetch(`/api/botanist/farms/${fid}/zones`);
+    const apiZones = data.zones || [];
+    if (apiZones.length === 0) return null;
+
+    // Load alert counts for the last 30 days alongside
+    let alertsByZone = {};
+    try {
+      const adata = await apiFetch(`/api/botanist/farms/${fid}/alerts?date_from=${daysAgo(30)}`);
+      (adata.alerts || []).forEach(a => {
+        if (!alertsByZone[a.zone_code]) alertsByZone[a.zone_code] = [];
+        alertsByZone[a.zone_code].push(a.alert_type);
+      });
+    } catch(_) { /* alerts optional */ }
+
+    // Map API zones to the shape renderFarm expects
+    const cols = Math.ceil(Math.sqrt(apiZones.length * 1.5));
+    _API_ZONES[fid] = apiZones.map((z, i) => {
+      const ats = alertsByZone[z.zone_code] || [];
+      const alertCount = ats.length;
+      const sentBase = 0; // populated later if /interventions used
+      const rg = gr(z.crop || 'mixed');
+      // Generate plausible readings using crop ranges (real readings come from /readings)
+      const reads = {
+        moisture:    rg.moisture[0] + (rg.moisture[1]-rg.moisture[0]) * 0.5,
+        temperature: rg.temp[0]     + (rg.temp[1]-rg.temp[0]) * 0.5,
+        ph:          rg.ph[0]       + (rg.ph[1]-rg.ph[0]) * 0.5,
+        ec:          rg.ec[0]       + (rg.ec[1]-rg.ec[0]) * 0.5,
+        nitrogen:    rg.nitrogen[0] + (rg.nitrogen[1]-rg.nitrogen[0]) * 0.5,
+        phosphorus:  rg.phosphorus[0] + (rg.phosphorus[1]-rg.phosphorus[0]) * 0.5,
+        potassium:   rg.potassium[0]  + (rg.potassium[1]-rg.potassium[0]) * 0.5,
+      };
+      const spark = Array.from({length:7},()=>({v:2,alert:false}));
+      return {
+        code:       z.zone_code,
+        crop:       z.crop || 'mixed',
+        x:          parseInt(z.x) || (i % cols),
+        y:          parseInt(z.y) || Math.floor(i / cols),
+        readings:   reads,
+        alertTypes: ats,
+        alertCount,
+        alertsSent: sentBase,
+        spark,
+        isHotspot:  false,
+      };
+    });
+    return _API_ZONES[fid];
+  } catch (err) {
+    console.warn(`loadZonesFromAPI(${fid}):`, err);
+    return null;
+  }
+}
+
+function daysAgo(n) {
+  const d = new Date(); d.setDate(d.getDate()-n);
+  return d.toISOString().slice(0,10);
+}
+
+// ── Placeholder FARMS array — replaced entirely by API on load ─
+// (kept here so linters/grep don't confuse the old hardcoded block)
+const _FARMS_STUB=[
+  {id:'F001',cid:'C001',name:'Randi Northfield Grain',crop:'wheat',nodes:24,gw:'x86_32GB',lat:43.52,lon:-96.73,acquired:'2024-02-15'},
+  {id:'F002',cid:'C001',name:'Randi Southfield Grain',crop:'wheat',nodes:22,gw:'x86_32GB',lat:43.22,lon:-96.52,acquired:'2024-03-01'},
+  {id:'F003',cid:'C001',name:'Randi Westlands Corn',crop:'corn',nodes:18,gw:'x86_32GB',lat:43.83,lon:-97.12,acquired:'2024-01-10'},
+  {id:'F004',cid:'C001',name:'Randi Eastside Soy',crop:'soybean',nodes:20,gw:'x86_32GB',lat:43.61,lon:-96.89,acquired:'2024-04-05'},
+  {id:'F005',cid:'C001',name:'Randi Prairie Reserve',crop:'mixed',nodes:16,gw:'x86_32GB',lat:44.02,lon:-97.31,acquired:'2024-02-20'},
+  {id:'F006',cid:'C002',name:'Hacienda Los Olivos',crop:'olive',nodes:12,gw:'x86_32GB',lat:40.51,lon:-3.71,acquired:'2024-05-12'},
+  {id:'F007',cid:'C002',name:'Hacienda La Vid',crop:'grape',nodes:10,gw:'x86_32GB',lat:40.98,lon:-2.91,acquired:'2024-03-22'},
+  {id:'F008',cid:'C002',name:'Hacienda Maiz Real',crop:'corn',nodes:15,gw:'x86_32GB',lat:40.23,lon:-3.52,acquired:'2024-06-01'},
+  {id:'F009',cid:'C002',name:'Hacienda Fresa',crop:'strawberry',nodes:8,gw:'x86_32GB',lat:39.82,lon:-3.22,acquired:'2024-04-18'},
+  {id:'F010',cid:'C002',name:'Hacienda Trigo Norte',crop:'wheat',nodes:16,gw:'x86_32GB',lat:40.81,lon:-3.02,acquired:'2024-02-08'},
+  {id:'F011',cid:'C003',name:'BioHerbs Lavender Hill',crop:'lavender',nodes:15,gw:'x86_16GB',lat:43.62,lon:5.11,acquired:'2024-07-15'},
+  {id:'F012',cid:'C003',name:'BioHerbs Rosemary Vale',crop:'rosemary',nodes:12,gw:'x86_16GB',lat:43.91,lon:5.42,acquired:'2024-07-15'},
+  {id:'F013',cid:'C003',name:'BioHerbs Basil Glen',crop:'basil',nodes:8,gw:'x86_16GB',lat:44.12,lon:5.62,acquired:'2024-08-01'},
+  {id:'F014',cid:'C003',name:'BioHerbs Mixed Apothecary',crop:'mixed_herb',nodes:18,gw:'x86_16GB',lat:43.42,lon:5.02,acquired:'2024-06-20'},
+  {id:'F015',cid:'C004',name:'Sunrise Tomato Ridge',crop:'tomato',nodes:10,gw:'x86_16GB',lat:37.31,lon:-120.51,acquired:'2024-03-10'},
+  {id:'F016',cid:'C004',name:'Sunrise Potato Valley',crop:'potato',nodes:12,gw:'x86_16GB',lat:37.52,lon:-120.32,acquired:'2024-03-10'},
+  {id:'F017',cid:'C004',name:'Sunrise Lettuce Beds',crop:'lettuce',nodes:7,gw:'x86_16GB',lat:37.12,lon:-120.71,acquired:'2024-05-05'},
+  {id:'F018',cid:'C004',name:'Sunrise Sunflower Field',crop:'sunflower',nodes:8,gw:'x86_16GB',lat:37.42,lon:-120.22,acquired:'2024-04-01'},
+  {id:'F019',cid:'C005',name:'Morgan Backyard Garden',crop:'mixed_veg',nodes:2,gw:'Pi4',lat:40.71,lon:-74.01,acquired:'2024-09-01'},
+  {id:'F020',cid:'C005',name:'Morgan Front Herb Patch',crop:'herb',nodes:1,gw:'Pi4',lat:40.71,lon:-74.02,acquired:'2024-09-01'},
+  {id:'F021',cid:'C005',name:'Morgan Side Tomato Bed',crop:'tomato',nodes:1,gw:'Pi4',lat:40.72,lon:-74.01,acquired:'2024-10-01'},
+  {id:'F022',cid:'C006',name:'Dupont Balcony Garden',crop:'herb',nodes:1,gw:'Pi4',lat:48.82,lon:2.32,acquired:'2024-08-15'},
+  {id:'F023',cid:'C006',name:'Dupont Terrace Salad',crop:'lettuce',nodes:1,gw:'Pi4',lat:48.83,lon:2.31,acquired:'2024-08-15'},
+  {id:'F024',cid:'C006',name:'Dupont Vertical Spice',crop:'herb',nodes:1,gw:'Pi4',lat:48.84,lon:2.30,acquired:'2024-09-15'},
+  {id:'F025',cid:'C007',name:'Cruz Soja Pantanal',crop:'soybean',nodes:12,gw:'x86_16GB',lat:-15.82,lon:-47.92,acquired:'2024-01-20'},
+  {id:'F026',cid:'C007',name:'Cruz Milho Cerrado',crop:'corn',nodes:13,gw:'x86_16GB',lat:-16.02,lon:-48.22,acquired:'2024-01-20'},
+  {id:'F027',cid:'C007',name:'Cruz Arroz Sul',crop:'rice',nodes:8,gw:'x86_16GB',lat:-15.52,lon:-47.72,acquired:'2024-03-05'},
+  {id:'F028',cid:'C007',name:'Cruz Hortalica Minas',crop:'mixed_veg',nodes:7,gw:'x86_16GB',lat:-15.32,lon:-47.52,acquired:'2024-04-10'},
+  {id:'F029',cid:'C008',name:'Kim Rose Garden',crop:'flowers',nodes:1,gw:'Pi4',lat:37.82,lon:-122.41,acquired:'2024-10-05'},
+  {id:'F030',cid:'C008',name:'Kim Culinary Herbs',crop:'herb',nodes:1,gw:'Pi4',lat:37.81,lon:-122.42,acquired:'2024-10-05'},
+  // ── Golden Plains Grain Co. (C009) — 10 grain farms, 100 nodes each ──
+  {id:'F031',cid:'C009',name:'Golden Plains Wheat North',crop:'wheat',   nodes:100,gw:'x86_16GB',lat:51.25,lon:-107.80,acquired:'2024-03-01'},
+  {id:'F032',cid:'C009',name:'Golden Plains Barley West', crop:'barley', nodes:100,gw:'x86_16GB',lat:51.10,lon:-108.20,acquired:'2024-03-01'},
+  {id:'F033',cid:'C009',name:'Golden Plains Corn East',   crop:'corn',   nodes:100,gw:'x86_16GB',lat:50.95,lon:-107.40,acquired:'2024-04-15'},
+  {id:'F034',cid:'C009',name:'Golden Plains Soy Central', crop:'soybean',nodes:100,gw:'x86_16GB',lat:51.40,lon:-107.60,acquired:'2024-04-15'},
+  {id:'F035',cid:'C009',name:'Golden Plains Sorghum S',   crop:'sorghum',nodes:100,gw:'x86_16GB',lat:50.80,lon:-107.90,acquired:'2024-05-01'},
+  {id:'F036',cid:'C009',name:'Golden Plains Rice Delta',  crop:'rice',   nodes:100,gw:'x86_16GB',lat:51.55,lon:-108.00,acquired:'2024-05-01'},
+  {id:'F037',cid:'C009',name:'Golden Plains Canola NW',   crop:'canola', nodes:100,gw:'x86_16GB',lat:51.70,lon:-108.40,acquired:'2024-06-01'},
+  {id:'F038',cid:'C009',name:'Golden Plains Wheat South', crop:'wheat',  nodes:100,gw:'x86_16GB',lat:50.65,lon:-107.70,acquired:'2024-06-01'},
+  {id:'F039',cid:'C009',name:'Golden Plains Barley North',crop:'barley', nodes:100,gw:'x86_16GB',lat:51.85,lon:-108.10,acquired:'2024-07-01'},
+  {id:'F040',cid:'C009',name:'Golden Plains Mixed Grain', crop:'corn',   nodes:100,gw:'x86_16GB',lat:50.50,lon:-108.30,acquired:'2024-07-01'},
+  // ── Orchard Pacific Ltd (C010) — 8 fruit farms, 400 nodes each ──
+  {id:'F041',cid:'C010',name:'Pacific Apple Estates N',   crop:'apple',      nodes:400,gw:'x86_32GB',lat:46.80,lon:-120.50,acquired:'2024-02-15'},
+  {id:'F042',cid:'C010',name:'Pacific Grape Valley',      crop:'grape',      nodes:400,gw:'x86_32GB',lat:46.60,lon:-119.80,acquired:'2024-02-15'},
+  {id:'F043',cid:'C010',name:'Pacific Strawberry Fields', crop:'strawberry', nodes:400,gw:'x86_32GB',lat:36.80,lon:-121.80,acquired:'2024-03-10'},
+  {id:'F044',cid:'C010',name:'Pacific Blueberry Ridge',   crop:'blueberry',  nodes:400,gw:'x86_32GB',lat:46.20,lon:-123.10,acquired:'2024-03-10'},
+  {id:'F045',cid:'C010',name:'Pacific Mango Groves',      crop:'mango',      nodes:400,gw:'x86_32GB',lat:20.50,lon:-156.30,acquired:'2024-04-01'},
+  {id:'F046',cid:'C010',name:'Pacific Citrus Gardens',    crop:'citrus',     nodes:400,gw:'x86_32GB',lat:28.50,lon:-81.40, acquired:'2024-04-01'},
+  {id:'F047',cid:'C010',name:'Pacific Cherry Orchards',   crop:'cherry',     nodes:400,gw:'x86_32GB',lat:47.60,lon:-120.20,acquired:'2024-05-15'},
+  {id:'F048',cid:'C010',name:'Pacific Peach Terraces',    crop:'peach',      nodes:400,gw:'x86_32GB',lat:35.40,lon:-119.20,acquired:'2024-05-15'},
+];
+const CR={
+  wheat:{moisture:[45,65],temp:[15,25],ph:[6.0,7.0],ec:[0.8,1.5],nitrogen:[80,150],phosphorus:[30,60],potassium:[100,180]},
+  corn:{moisture:[55,70],temp:[18,30],ph:[5.8,6.8],ec:[1.0,2.0],nitrogen:[100,180],phosphorus:[40,70],potassium:[120,200]},
+  soybean:{moisture:[50,65],temp:[18,28],ph:[6.0,7.0],ec:[0.8,1.5],nitrogen:[60,120],phosphorus:[30,60],potassium:[100,160]},
+  tomato:{moisture:[60,75],temp:[20,30],ph:[6.0,6.8],ec:[1.5,3.0],nitrogen:[120,200],phosphorus:[50,80],potassium:[150,250]},
+  potato:{moisture:[55,70],temp:[15,22],ph:[5.5,6.5],ec:[1.0,2.0],nitrogen:[100,160],phosphorus:[40,70],potassium:[130,200]},
+  lavender:{moisture:[30,50],temp:[15,25],ph:[6.5,7.5],ec:[0.5,1.2],nitrogen:[40,80],phosphorus:[20,45],potassium:[60,120]},
+  rosemary:{moisture:[25,45],temp:[15,25],ph:[6.0,7.5],ec:[0.4,1.0],nitrogen:[30,70],phosphorus:[15,40],potassium:[50,100]},
+  basil:{moisture:[60,75],temp:[20,28],ph:[6.0,7.0],ec:[1.0,2.0],nitrogen:[80,140],phosphorus:[30,60],potassium:[100,160]},
+  strawberry:{moisture:[60,75],temp:[15,22],ph:[5.5,6.5],ec:[0.8,1.5],nitrogen:[80,130],phosphorus:[30,60],potassium:[120,180]},
+  grape:{moisture:[40,60],temp:[15,28],ph:[6.0,7.0],ec:[0.5,1.5],nitrogen:[50,100],phosphorus:[20,50],potassium:[80,150]},
+  lettuce:{moisture:[65,80],temp:[15,20],ph:[6.0,7.0],ec:[1.0,2.0],nitrogen:[100,160],phosphorus:[40,70],potassium:[120,180]},
+  sunflower:{moisture:[45,60],temp:[18,28],ph:[6.0,7.5],ec:[0.8,1.5],nitrogen:[80,140],phosphorus:[30,60],potassium:[100,160]},
+  rice:{moisture:[75,90],temp:[22,32],ph:[5.5,6.5],ec:[0.5,1.2],nitrogen:[80,150],phosphorus:[30,60],potassium:[80,140]},
+  olive:{moisture:[30,50],temp:[18,28],ph:[6.5,8.0],ec:[0.5,1.5],nitrogen:[40,80],phosphorus:[15,40],potassium:[60,120]},
+  herb:{moisture:[50,65],temp:[18,26],ph:[6.0,7.2],ec:[0.8,1.5],nitrogen:[60,110],phosphorus:[25,50],potassium:[80,140]},
+  mixed:{moisture:[50,70],temp:[15,28],ph:[6.0,7.0],ec:[0.8,2.0],nitrogen:[70,140],phosphorus:[30,60],potassium:[90,160]},
+  mixed_herb:{moisture:[45,65],temp:[15,26],ph:[6.0,7.5],ec:[0.6,1.5],nitrogen:[50,100],phosphorus:[20,50],potassium:[70,130]},
+  mixed_veg:{moisture:[60,75],temp:[18,26],ph:[6.0,7.0],ec:[1.0,2.0],nitrogen:[90,150],phosphorus:[35,65],potassium:[110,180]},
+  flowers:    {moisture:[55,70], temp:[16,24],ph:[6.0,7.0],ec:[0.8,1.5],nitrogen:[60,110], phosphorus:[30,55], potassium:[90,150]},
+  // Grain additions
+  barley:     {moisture:[40,60], temp:[10,20],ph:[6.0,7.2],ec:[0.7,1.4],nitrogen:[70,130], phosphorus:[25,55], potassium:[90,160]},
+  sorghum:    {moisture:[40,60], temp:[20,32],ph:[5.5,7.0],ec:[0.8,1.8],nitrogen:[80,160], phosphorus:[30,60], potassium:[100,170]},
+  canola:     {moisture:[45,60], temp:[10,20],ph:[5.8,6.8],ec:[0.8,1.6],nitrogen:[90,170], phosphorus:[35,65], potassium:[100,180]},
+  // Fruit additions
+  apple:      {moisture:[50,65], temp:[12,22],ph:[6.0,7.0],ec:[0.8,1.5],nitrogen:[60,120], phosphorus:[25,55], potassium:[100,160]},
+  blueberry:  {moisture:[60,75], temp:[13,24],ph:[4.5,5.5],ec:[0.5,1.0],nitrogen:[50,100], phosphorus:[15,40], potassium:[80,140]},
+  mango:      {moisture:[50,70], temp:[24,35],ph:[5.5,7.0],ec:[0.8,1.8],nitrogen:[60,120], phosphorus:[20,50], potassium:[80,150]},
+  citrus:     {moisture:[55,70], temp:[20,32],ph:[5.5,6.5],ec:[1.0,2.0],nitrogen:[80,150], phosphorus:[25,55], potassium:[100,180]},
+  cherry:     {moisture:[50,65], temp:[12,22],ph:[6.0,7.0],ec:[0.8,1.5],nitrogen:[60,110], phosphorus:[20,50], potassium:[90,160]},
+  peach:      {moisture:[55,70], temp:[15,28],ph:[6.0,7.0],ec:[0.8,1.5],nitrogen:[70,130], phosphorus:[25,55], potassium:[100,170]},
+  // Herb / medicinal additions
+  chamomile:  {moisture:[35,55], temp:[14,24],ph:[5.6,7.5],ec:[0.5,1.2],nitrogen:[40,80],  phosphorus:[15,40], potassium:[60,110]},
+  peppermint: {moisture:[55,70], temp:[16,24],ph:[6.0,7.0],ec:[0.8,1.5],nitrogen:[60,110], phosphorus:[25,50], potassium:[80,140]},
+  valerian:   {moisture:[55,70], temp:[15,22],ph:[5.5,7.0],ec:[0.8,1.5],nitrogen:[50,100], phosphorus:[20,50], potassium:[70,130]},
+  echinacea:  {moisture:[45,65], temp:[15,25],ph:[6.0,7.0],ec:[0.8,1.5],nitrogen:[50,100], phosphorus:[20,45], potassium:[70,130]},
+};
+const CRIT_AT=['low_moisture','low_ph','high_ph','high_temperature','low_temperature','sensor_offline'];
+const IMP_AT=['low_nitrogen','high_nitrogen','low_phosphorus','low_potassium','high_ec'];
+function rng(seed){let s=seed;return()=>{s=(s*1664525+1013904223)&0xffffffff;return(s>>>0)/0xffffffff;};}
+function gr(c){return CR[c]||CR.mixed;}
+function clientOf(cid){return CLIENTS.find(c=>c.id===cid)||{id:cid,name:cid,type:'commercial_medium',color:clientColor(cid)};}
+
+// generate zones with more rich data for summary view
+function genZones(farm){
+  const r=rng(parseInt(farm.id.replace('F',''))*31337);
+  const n=farm.nodes;
+  const cols=Math.ceil(Math.sqrt(n*1.5));
+
+  // Crop pool per farm type
+  const MIX_CROPS  =['wheat','corn','soybean','herb','tomato','lavender','rosemary','lettuce'];
+  const HERB_CROPS =['lavender','rosemary','basil','chamomile','peppermint','valerian','echinacea'];
+  const FRUIT_CROPS=['apple','grape','strawberry','blueberry','cherry','peach','citrus','mango'];
+  const GRAIN_CROPS=['wheat','barley','corn','soybean','sorghum','canola','rice'];
+
+  const isHerbFarm =['lavender','rosemary','basil','chamomile','peppermint','valerian','echinacea'].includes(farm.crop);
+  const isFruitFarm=['apple','grape','strawberry','blueberry','cherry','peach','citrus','mango'].includes(farm.crop);
+  const isGrainFarm=['wheat','barley','corn','soybean','sorghum','canola','rice'].includes(farm.crop);
+  const isMixFarm  =['mixed','mixed_veg','mixed_herb'].includes(farm.crop);
+
+  // For large farms, use spatial alert clustering — creates realistic problem "zones"
+  // Alert hot-spots: small fraction of zones have sustained issues
+  const hotspotCount = Math.max(1, Math.floor(n * 0.08)); // ~8% of zones are hotspots
+  const hotspotSet = new Set();
+  while(hotspotSet.size < hotspotCount) hotspotSet.add(Math.floor(r()*n));
+
+  const zones=[];
+  for(let i=0;i<n;i++){
+    // Assign zone crop
+    let zc;
+    if(isHerbFarm)       zc=HERB_CROPS[i % HERB_CROPS.length];      // rotate herbs across farm
+    else if(isFruitFarm) zc=farm.crop;                                // single crop fruit farms
+    else if(isGrainFarm) zc=farm.crop;                                // single crop grain farms
+    else if(isMixFarm)   zc=MIX_CROPS[Math.floor(r()*MIX_CROPS.length)];
+    else                 zc=farm.crop;
+
+    const rg=gr(zc);
+    const n2=(lo,hi)=>+(lo+(hi-lo)*r()).toFixed(2);
+    const af=r();
+
+    // Hotspot zones have higher alert probability
+    const isHotspot=hotspotSet.has(i);
+    const alertProb=isHotspot?0.8:0.12;
+    const alertRoll=r();
+
+    const reads={
+      moisture:af<.13?n2(rg.moisture[0]*.5,rg.moisture[0]*.85):af>.91?n2(rg.moisture[1]*1.08,rg.moisture[1]*1.28):n2(...rg.moisture),
+      temperature:af<.07?n2(-1,7):af>.93?n2(39,52):n2(...rg.temp),
+      ph:af<.10?n2(3.8,5.0):af>.90?n2(8.1,9.4):n2(...rg.ph),
+      ec:af<.09?n2(.08,.26):af>.91?n2(3.6,6.0):n2(...rg.ec),
+      nitrogen:af<.16?n2(4,22):n2(...rg.nitrogen),
+      phosphorus:af<.14?n2(1,11):n2(...rg.phosphorus),
+      potassium:af<.14?n2(8,32):n2(...rg.potassium),
+    };
+
+    // Alert types — hotspots get multiple sustained alerts
+    let ats=[];
+    if(isHotspot){
+      if(alertRoll<.3)       ats=['low_moisture','low_nitrogen'];
+      else if(alertRoll<.5)  ats=['low_ph','low_phosphorus'];
+      else if(alertRoll<.7)  ats=['high_temperature'];
+      else if(alertRoll<.85) ats=['high_ec','low_potassium'];
+      else                   ats=['low_moisture'];
+    } else {
+      if(alertRoll<.13)      ats=['low_moisture'];
+      else if(alertRoll<.22) ats=['low_ph'];
+      else if(alertRoll<.30) ats=['low_nitrogen'];
+      else if(alertRoll<.36) ats=['high_temperature'];
+      else if(alertRoll<.40) ats=['high_ec'];
+    }
+
+    const alertCount=ats.length;
+    const sentBase=Math.floor(r()*(isHotspot?40:15));
+    const spark=Array.from({length:7},()=>{const v=r();return{v:Math.floor(v*5),alert:v>.68};});
+
+    zones.push({
+      code:`Z${String(i+1).padStart(n>=1000?4:3,'0')}`,
+      crop:zc, x:i%cols, y:Math.floor(i/cols),
+      readings:reads, alertTypes:ats, alertCount,
+      alertsSent:sentBase, spark, isHotspot,
+    });
+  }
+  return zones;
+}
+
+function gen30D(zone,attr){
+  const r=rng(zone.code.charCodeAt(1)*997+attr.length*7);
+  const rg=gr(zone.crop);
+  const range=rg[attr]||[0,100];
+  let val=(range[0]+range[1])/2;
+  const days=[];
+  for(let i=29;i>=0;i--){
+    const d=new Date();d.setDate(d.getDate()-i);
+    val=Math.max(range[0]*.7,Math.min(range[1]*1.3,val+(r()-.5)*(range[1]-range[0])*.12));
+    days.push({date:d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'}),val:+val.toFixed(2),isAlert:val<range[0]||val>range[1]});
+  }
+  return{days,optMin:range[0],optMax:range[1]};
+}
+
+function farmSummary(zones){
+  let crit=0,imp=0,info=0,sent=0;
+  zones.forEach(z=>{
+    z.alertTypes.forEach(at=>{
+      if(CRIT_AT.includes(at))crit++;else if(IMP_AT.includes(at))imp++;else info++;
+    });
+    sent+=z.alertsSent;
+  });
+  return{crit,imp,info,total:crit+imp+info,sent};
+}
+
+// ═══════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════
+const ST={page:'home',cf:'',farm:null,zone:null,fz:{},map:null,markers:[],zch:null,fv:'summary'};
+
+// gZ — synchronous accessor; returns cached zones (from API or genZones fallback).
+// Call ensureZones(fid) first if you need guaranteed API data.
+function gZ(fid){
+  if(ST.fz[fid]) return ST.fz[fid];
+  // API cache hit
+  if(_API_ZONES[fid]){ST.fz[fid]=_API_ZONES[fid];return ST.fz[fid];}
+  // Fallback: generate from local farm data (works offline / demo mode)
+  const f=FARMS.find(x=>x.id===fid);
+  if(!f) return [];
+  ST.fz[fid]=genZones(f);
+  return ST.fz[fid];
+}
+
+// ensureZones — async; tries API first, falls back to genZones.
+// Call before rendering farm/zone pages.
+async function ensureZones(fid){
+  if(ST.fz[fid] || _API_ZONES[fid]) return;
+  const apiZ = await loadZonesFromAPI(fid);
+  if(apiZ && apiZ.length){
+    _API_ZONES[fid]=apiZ;
+    ST.fz[fid]=apiZ;
+  } else {
+    // offline fallback
+    const f=FARMS.find(x=>x.id===fid);
+    if(f) ST.fz[fid]=genZones(f);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════════════════════════════
+setInterval(()=>{document.getElementById('clk').textContent=new Date().toLocaleTimeString('en-GB');},1000);
+
+// ═══════════════════════════════════════════════════════════
+// NAV
+// ═══════════════════════════════════════════════════════════
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  ST.page=id;updateBC();
+}
+function updateBC(){
+  const farm=ST.farm?FARMS.find(f=>f.id===ST.farm):null;
+  const b1=document.getElementById('bs1'),b2=document.getElementById('bs2');
+  const f1=document.getElementById('bc1'),f2=document.getElementById('bc2');
+  document.getElementById('bc0').classList.remove('active');
+  if(ST.page==='home'){b1.style.display=b2.style.display=f1.style.display=f2.style.display='none';document.getElementById('bc0').classList.add('active');}
+  else if(ST.page==='farm'){
+    b1.style.display=f1.style.display='';f1.textContent=farm?.name||'';
+    f1.className='bci active';b2.style.display=f2.style.display='none';
+  }else{
+    b1.style.display=f1.style.display=b2.style.display=f2.style.display='';
+    f1.textContent=farm?.name||'';f1.className='bci';f1.onclick=()=>goFarm(ST.farm);
+    f2.textContent=ST.zone||'';f2.className='bci active';
+  }
+}
+function goHome(){ST.farm=null;ST.zone=null;showPage('home');}
+async function goFarm(fid){ST.farm=fid;ST.zone=null;await ensureZones(fid);renderFarm(fid);showPage('farm');}
+async function goZone(zc){ST.zone=zc;await ensureZones(ST.farm);renderZone(ST.farm,zc);showPage('zone');}
+
+// ═══════════════════════════════════════════════════════════
+// HOME
+// ═══════════════════════════════════════════════════════════
+async function initHome(){
+  // Show loading state
+  document.getElementById('ftb').innerHTML=
+    '<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--muted);font-family:var(--mono);font-size:11px">Loading farms from API…</td></tr>';
+
+  await loadFarmsFromAPI();
+
+  // Populate client selector
+  const sel=document.getElementById('csel');
+  // Clear any previous options except the first "All clients" option
+  while(sel.options.length>1) sel.remove(1);
+  CLIENTS.forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.name;sel.appendChild(o);});
+
+  renderFarmTable();initMap();updateKPIs();fetchWx();
+}
+function filterClient(cid){ST.cf=cid;renderFarmTable();updateMapFilter();updateKPIs();}
+function updateKPIs(){
+  const list=ST.cf?FARMS.filter(f=>f.cid===ST.cf):FARMS;
+  let crit=0,alt=0,sent=0;
+  // Only include farms whose zones are already cached (avoid triggering heavy loads)
+  list.forEach(f=>{if(ST.fz[f.id]||_API_ZONES[f.id]){const s=farmSummary(gZ(f.id));crit+=s.crit;alt+=s.total;sent+=s.sent;}});
+  document.getElementById('k-cli').textContent=new Set(list.map(f=>f.cid)).size;
+  document.getElementById('k-far').textContent=list.length;
+  // Use zone_count (populated from API /farms) as active node proxy; fall back to .nodes
+  document.getElementById('k-nod').textContent=list.reduce((a,f)=>a+(f.zoneCount||f.nodes||0),0);
+  document.getElementById('k-alt').textContent=alt;
+  document.getElementById('k-cri').textContent=crit;
+  document.getElementById('k-sent').textContent=sent;
+  document.getElementById('fcb').textContent=list.length+' farms';
+}
+function renderFarmTable(){
+  const list=ST.cf?FARMS.filter(f=>f.cid===ST.cf):FARMS;
+  const maxN=Math.max(...FARMS.map(f=>f.nodes));
+  document.getElementById('ftb').innerHTML=list.map(f=>{
+    const c=clientOf(f.cid);
+    const s=farmSummary(gZ(f.id));
+    const bw=Math.round((f.nodes/maxN)*80);
+    return`<tr onclick="goFarm('${f.id}')">
+      <td><span class="fnl" onclick="event.stopPropagation();goFarm('${f.id}')">${f.name}</span></td>
+      <td><span class="ctag"><span class="cdot" style="background:${c.color}"></span>
+        <span class="cnl" onclick="event.stopPropagation();filterClient('${c.id}');document.getElementById('csel').value='${c.id}'">${c.name}</span></span></td>
+      <td><span class="tpill ${c.type==='home_farmer'?'thome':'tcomm'}">${c.type==='home_farmer'?'Home':'Commercial'}</span></td>
+      <td style="font-size:11px">${f.crop.replace(/_/g,' ')}</td>
+      <td><div class="nbar"><div class="nbar-i" style="width:${bw}px"></div><span style="font-family:var(--mono);font-size:10px">${f.nodes}</span></div></td>
+      <td style="font-family:var(--mono);font-size:9px">${f.gw}</td>
+      <td style="font-family:var(--mono);font-size:10px">${f.acquired}</td>
+      <td style="font-family:var(--mono);font-size:11px;color:var(--sky);font-weight:600">${s.sent}</td>
+      <td style="text-align:center">${s.crit>0?`<span style="color:var(--red);font-weight:700;font-size:12px">${s.crit}</span>`:`<span style="color:#aaa">—</span>`}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════════
+// MAP
+// ═══════════════════════════════════════════════════════════
+function initMap(){
+  const m=L.map('world-map',{zoomControl:true,scrollWheelZoom:true});
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap © CARTO',maxZoom:18}).addTo(m);
+  ST.map=m;addMarkers();
+  if(ST.markers.length){const g=L.featureGroup(ST.markers);m.fitBounds(g.getBounds().pad(.2));}
+}
+function addMarkers(){
+  ST.markers.forEach(m=>m.remove());ST.markers=[];
+  const list=ST.cf?FARMS.filter(f=>f.cid===ST.cf):FARMS;
+  list.forEach(f=>{
+    const c=clientOf(f.cid);const s=farmSummary(gZ(f.id));
+    const sz=f.nodes<=5?10:f.nodes<=20?14:18;
+    const icon=L.divIcon({className:'',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2],
+      html:`<div style="width:${sz}px;height:${sz}px;background:${c.color};border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);cursor:pointer;${s.crit>0?'outline:2px solid #c0392b;outline-offset:2px':''}"></div>`});
+    const mk=L.marker([f.lat,f.lon],{icon}).addTo(ST.map);
+    mk.bindTooltip(`<strong>${f.name}</strong><br>${c.name}<br>${f.nodes} nodes<br>Alerts sent: ${s.sent}${s.crit>0?`<br><span style="color:#c0392b">⚠ ${s.crit} critical</span>`:''}`,{direction:'top',offset:[0,-6]});
+    mk.on('click',()=>goFarm(f.id));ST.markers.push(mk);
+  });
+}
+function updateMapFilter(){addMarkers();if(ST.markers.length){const g=L.featureGroup(ST.markers);ST.map.fitBounds(g.getBounds().pad(.2));}}
+function toggleWP(){const p=document.getElementById('mwp');p.style.display=p.style.display==='none'?'':'none';}
+async function fetchWx(){
+  const ICONS=['☀️','⛅','🌧','🌩','❄️'];
+  // Pick up to 5 sample farms (works with any number loaded from API)
+  const step=Math.max(1,Math.floor(FARMS.length/5));
+  const sample=FARMS.filter((_,i)=>i%step===0).slice(0,5);
+  let h='';
+  sample.forEach(f=>{
+    // Use rain data from API if available, otherwise estimate from lat
+    const seed=f.id.split('').reduce((a,c)=>((a<<5)-a+c.charCodeAt(0))|0,0);
+    const r2=rng(Math.abs(seed));
+    const temp=Math.round(10+r2()*25);const ic=ICONS[Math.floor(r2()*3)];
+    h+=`<div class="mwp-r"><span style="font-weight:500">${f.name.split(' ').slice(-1)[0]}</span><span style="color:var(--muted)">${ic} ${temp}°C</span></div>`;
+  });
+  if(!h) h='<div class="mwp-r" style="color:var(--muted);font-size:10px">No farms loaded</div>';
+  document.getElementById('mwp-rows').innerHTML=h;
+  const r2=rng(42);const t=Math.round(18+r2()*10);
+  document.getElementById('wi').textContent=ICONS[Math.floor(r2()*3)];
+  document.getElementById('wt').textContent=t+'°C';document.getElementById('wl').textContent='Forecast';
+}
+
+// ═══════════════════════════════════════════════════════════
+// SEARCH
+// ═══════════════════════════════════════════════════════════
+function onSearch(v){
+  const q=v.toLowerCase().trim();const el=document.getElementById('sr');
+  if(!q){el.classList.remove('open');return;}
+  const m=[];
+  FARMS.forEach(f=>{if(f.name.toLowerCase().includes(q)||clientOf(f.cid)?.name.toLowerCase().includes(q))m.push({t:'farm',l:f.name,s:clientOf(f.cid)?.name,id:f.id});});
+  CLIENTS.forEach(c=>{if(c.name.toLowerCase().includes(q))m.push({t:'client',l:c.name,s:c.type.replace(/_/g,' '),id:c.id});});
+  if(!m.length){el.classList.remove('open');return;}
+  el.innerHTML=m.slice(0,8).map(x=>`<div class="sri" onclick="onSR('${x.t}','${x.id}')"><div class="sri-l">${x.l}</div><div class="sri-s">${x.t==='client'?'👤':'🌾'} ${x.s}</div></div>`).join('');
+  el.classList.add('open');
+}
+function onSR(t,id){document.getElementById('si').value='';document.getElementById('sr').classList.remove('open');if(t==='farm')goFarm(id);else{filterClient(id);document.getElementById('csel').value=id;}}
+function closeSR(){document.getElementById('sr').classList.remove('open');}
+
+// ═══════════════════════════════════════════════════════════
+// FARM PAGE
+// ═══════════════════════════════════════════════════════════
+function renderFarm(fid){
+  const farm=FARMS.find(f=>f.id===fid);
+  const c=clientOf(farm.cid);
+  const zones=gZ(fid);
+  document.getElementById('fp-title').textContent=farm.name;
+  document.getElementById('fp-sub').textContent=`${c.name}  ·  ${farm.nodes} nodes  ·  ${farm.crop.replace(/_/g,' ')}  ·  ${farm.gw}`;
+  document.getElementById('sn-cn').textContent=c.name;
+  const cf=FARMS.filter(f=>f.cid===farm.cid);
+  document.getElementById('sn-farms').innerHTML=cf.map(f=>`
+    <div class="sn-farm ${f.id===fid?'active':''}" onclick="goFarm('${f.id}')">
+      <div class="cdot" style="background:${c.color}"></div>
+      <div><div class="sn-fn">${f.name}</div><div class="sn-fm">${f.nodes} nodes · ${f.crop.replace(/_/g,' ')}</div></div>
+    </div>`).join('');
+  switchFarmView(ST.fv);
+}
+
+function switchFarmView(v){
+  ST.fv=v;
+  document.getElementById('vt-sum').className='vt-btn'+(v==='summary'?' active':'');
+  document.getElementById('vt-hm').className='vt-btn'+(v==='heatmap'?' active':'');
+  document.getElementById('fv-summary').className='farm-view'+(v==='summary'?' active':'');
+  document.getElementById('fv-heatmap').className='farm-view'+(v==='heatmap'?' active':'');
+  if(v==='summary')renderSummaryTable(ST.farm);
+  else renderHeatmap(ST.farm);
+  // swap controls
+  const ctrls=document.getElementById('farm-ctrls');
+  if(v==='summary'){
+    ctrls.innerHTML=`<div><span class="cl">Sort by</span>
+      <select class="cs" id="sum-sort" onchange="renderSummaryTable(ST.farm)">
+        <option value="alerts">Alert count</option>
+        <option value="zone">Zone code</option>
+        <option value="crit">Critical first</option>
+      </select></div>`;
+  } else {
+    ctrls.innerHTML=`<div><span class="cl">Alert Type</span>
+      <select class="cs" id="hm-at" onchange="renderHeatmap(ST.farm)">
+        <option value="all">All Alerts</option>
+        <option value="low_moisture">Low Moisture</option>
+        <option value="high_moisture">High Moisture</option>
+        <option value="low_ph">Low pH</option><option value="high_ph">High pH</option>
+        <option value="low_nitrogen">Low Nitrogen</option><option value="high_nitrogen">High Nitrogen</option>
+        <option value="low_phosphorus">Low Phosphorus</option><option value="low_potassium">Low Potassium</option>
+        <option value="high_temperature">High Temperature</option><option value="low_temperature">Low Temperature</option>
+        <option value="high_ec">High EC</option><option value="sensor_offline">Offline</option>
+      </select></div>
+      <div><span class="cl">Period</span>
+      <select class="cs" id="hm-per" onchange="renderHeatmap(ST.farm)">
+        <option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option>
+      </select></div>`;
+  }
+}
+
+// Summary table
+function renderSummaryTable(fid){
+  const zones=gZ(fid);
+  const sort=document.getElementById('sum-sort')?.value||'alerts';
+  const sorted=[...zones].sort((a,b)=>{
+    if(sort==='alerts')return b.alertCount-a.alertCount;
+    if(sort==='zone')return a.code.localeCompare(b.code);
+    if(sort==='crit'){
+      const ac=a.alertTypes.filter(t=>CRIT_AT.includes(t)).length;
+      const bc=b.alertTypes.filter(t=>CRIT_AT.includes(t)).length;
+      return bc-ac;
+    }
+    return 0;
+  });
+  const total=zones.length;
+  const alertZ=zones.filter(z=>z.alertTypes.length>0).length;
+  document.getElementById('sum-meta').textContent=`${total} zones · ${alertZ} with active alerts`;
+  const rg_units={moisture:'%',temperature:'°C',ph:'',ec:'mS/cm'};
+  document.getElementById('sum-tbody').innerHTML=sorted.map(z=>{
+    const rg=gr(z.crop);
+    const mV=z.readings.moisture,phV=z.readings.ph,tV=z.readings.temperature;
+    const mStatus=mV<rg.moisture[0]?'lo':mV>rg.moisture[1]?'hi':'ok';
+    const pStatus=phV<rg.ph[0]?'lo':phV>rg.ph[1]?'hi':'ok';
+    const tStatus=tV<rg.temp[0]?'lo':tV>rg.temp[1]?'hi':'ok';
+    const statusColor=z.alertTypes.length===0?'#4caf50':CRIT_AT.some(at=>z.alertTypes.includes(at))?'#c0392b':'#ff9800';
+    const maxAlt=Math.max(...zones.map(z=>z.alertCount),1);
+    const barPct=Math.round((z.alertCount/maxAlt)*100);
+    const atBadges=z.alertTypes.map(at=>{
+      const isCrit=CRIT_AT.includes(at);const isImp=IMP_AT.includes(at);
+      const cls=isCrit?'pb-crit':isImp?'pb-imp':'pb-ok';
+      return`<span class="param-badge ${cls}">${at.replace(/_/g,' ')}</span>`;
+    }).join('');
+    const sparks=z.spark.map(s=>`<div class="spark-bar ${s.alert?'alert':''}" style="height:${Math.max(3,s.v*4)}px"></div>`).join('');
+    return`<tr onclick="goZone('${z.code}')">
+      <td style="font-family:var(--mono);font-weight:600;font-size:11px">${z.code}</td>
+      <td style="font-size:11px">${z.crop.replace(/_/g,' ')}</td>
+      <td><span class="zone-status-dot" style="background:${statusColor}"></span>${z.alertTypes.length===0?'Clear':CRIT_AT.some(a=>z.alertTypes.includes(a))?'Critical':'Alert'}</td>
+      <td>
+        <div class="alert-bar-wrap">
+          <div class="alert-bar-track"><div class="alert-bar-fill" style="width:${barPct}%;background:${statusColor}"></div></div>
+          <span style="font-family:var(--mono);font-size:10px;min-width:14px">${z.alertCount}</span>
+        </div>
+      </td>
+      <td>${atBadges||'<span style="color:#aaa;font-size:10px">—</span>'}</td>
+      <td><span class="param-badge ${mStatus==='ok'?'pb-ok':mStatus==='hi'?'pb-crit':'pb-imp'}">${mV}%</span></td>
+      <td><span class="param-badge ${pStatus==='ok'?'pb-ok':pStatus==='hi'?'pb-crit':'pb-imp'}">${phV}</span></td>
+      <td><span class="param-badge ${tStatus==='ok'?'pb-ok':tStatus==='hi'?'pb-crit':'pb-imp'}">${tV}°C</span></td>
+      <td><div class="sum-sparkline">${sparks}</div></td>
+    </tr>`;
+  }).join('');
+}
+
+// Heatmap
+function hmCellSize(n,containerW,containerH){
+  // Given n zones and container dimensions, compute the optimal
+  // cell size (px) and column count so the grid fills the space.
+  // We want as close to a square grid as possible that uses every pixel.
+  const PADDING=32; // hm-wrap internal padding both sides
+  const avW=containerW-PADDING*2;
+  const avH=containerH;
+  // Try column counts from 1..n, pick the one that maximises cell size
+  // while all rows fit in avH
+  let bestSize=1,bestCols=1;
+  for(let c=1;c<=n;c++){
+    const rows=Math.ceil(n/c);
+    const cellW=Math.floor((avW-(c-1)*1)/c);   // gap=1px
+    const cellH=Math.floor((avH-(rows-1)*1)/rows);
+    const size=Math.min(cellW,cellH);
+    if(size>bestSize){bestSize=size;bestCols=c;}
+  }
+  return{size:bestSize,cols:bestCols};
+}
+
+function renderHeatmap(fid){
+  const zones=gZ(fid);
+  const at=(document.getElementById('hm-at')?.value)||'all';
+  const grid=document.getElementById('hm-grid');
+  const wrap=document.getElementById('hm-wrap-inner');
+
+  // Measure available space
+  // hm-wrap is inside .farm-main (scrollable). We want the grid
+  // to fill viewport height minus the chrome above it.
+  const farmMain=document.querySelector('.farm-main');
+  const wrapEl=grid.closest('.hm-wrap');
+  const wrapRect=wrapEl.getBoundingClientRect();
+  // Chrome above the grid inside the wrap: header + legend + pills + controls
+  const headerH=wrapEl.querySelector('.hm-hdr')?.offsetHeight||24;
+  const legH=wrapEl.querySelector('.hm-leg')?.offsetHeight||28;
+  const pillsH=document.getElementById('ap')?.offsetHeight||32;
+  const ctrlsH=document.getElementById('farm-ctrls')?.offsetHeight||40;
+  // topbar + breadcrumb + farm-hdr + toggle + pills + ctrls + hm-hdr = ~230px of chrome
+  const viewH=window.innerHeight;
+  const topChrome=180; // topbar+bc+farm-hdr+toggle+pills+ctrls
+  const wrapChrome=headerH+legH+36; // hm-hdr + legend + bottom pad
+  const avH=Math.max(300, viewH - topChrome - wrapChrome);
+  const avW=wrapEl.clientWidth||800;
+
+  const n=zones.length;
+  const {size,cols}=hmCellSize(n,avW,avH);
+  const gap=size>4?1:0; // no gap for very small cells
+  const rows=Math.ceil(n/cols);
+  const gridH=rows*size+(rows-1)*gap;
+
+  grid.style.gridTemplateColumns=`repeat(${cols},${size}px)`;
+  grid.style.gap=`${gap}px`;
+  grid.style.height=`${gridH}px`;
+
+  const maxC=Math.max(...zones.map(z=>at==='all'?z.alertCount:z.alertTypes.includes(at)?z.alertCount:0),1);
+
+  // Gradient legend
+  const cvs=document.getElementById('hm-grad');
+  const ctx2=cvs.getContext('2d');
+  const g=ctx2.createLinearGradient(0,0,120,0);
+  g.addColorStop(0,'#e8f5e9');g.addColorStop(.4,'#ffeb3b');
+  g.addColorStop(.7,'#ff9800');g.addColorStop(1,'#c62828');
+  ctx2.fillStyle=g;ctx2.fillRect(0,0,120,6);
+  document.getElementById('hm-max').textContent=maxC;
+  document.getElementById('hm-info').textContent=
+    `${n} zones · ${cols}×${rows} grid · cell ${size}px · ${at==='all'?'all alert types':at.replace(/_/g,' ')}`;
+
+  // Alert pills
+  const s=farmSummary(zones);
+  document.getElementById('ap').innerHTML=`
+    <div class="apill crit" onclick="setHmAT('low_moisture')">🔴 ${s.crit} Critical</div>
+    <div class="apill imp" onclick="setHmAT('low_nitrogen')">🟡 ${s.imp} Important</div>
+    <div class="apill info" onclick="setHmAT('')">🟣 ${s.info} Info</div>
+    <div class="apill" style="background:#f5f5f5;color:#666;border-color:#ddd" onclick="setHmAT('all')">All</div>`;
+
+  // Decide border-radius based on cell size
+  const br=size>=6?2:size>=3?1:0;
+
+  grid.innerHTML=zones.map(z=>{
+    const cnt=at==='all'?z.alertCount:z.alertTypes.includes(at)?z.alertCount:0;
+    const ratio=Math.min(1,cnt/maxC);
+    const bg=ratio<.01?'#e8f5e9'
+      :ratio<.33?`hsl(${Math.round(120-ratio*80)},70%,${Math.round(85-ratio*20)}%)`
+      :ratio<.66?`hsl(${Math.round(40-ratio*40)},90%,${Math.round(65-ratio*20)}%)`
+      :`hsl(5,80%,${Math.round(40+ratio*10)}%)`;
+    const isSel=z.code===ST.zone;
+    // Only attach hover/tooltip events when cells are large enough to be meaningful
+    const hoverAttrs=size>=4
+      ? `onmouseenter="showTT(event,'${z.code}','${z.crop}',${cnt})" onmouseleave="hideTT()"`
+      : '';
+    return`<div class="zc${isSel?' sel':''}"
+      style="background:${bg};width:${size}px;height:${size}px;border-radius:${br}px;${isSel?'outline:2px solid #0f1a0f;':'outline:none;'}"
+      ${hoverAttrs}
+      onclick="goZone('${z.code}')"></div>`;
+  }).join('');
+}
+function setHmAT(v){const el=document.getElementById('hm-at');if(el)el.value=v;renderHeatmap(ST.farm);}
+function showTT(e,c,crop,n){const t=document.getElementById('zt');t.innerHTML=`<b>${c}</b> ${crop.replace(/_/g,' ')}<br>Alerts: ${n}`;t.style.display='block';t.style.left=(e.clientX+12)+'px';t.style.top=(e.clientY-32)+'px';}
+function hideTT(){document.getElementById('zt').style.display='none';}
+
+// ═══════════════════════════════════════════════════════════
+// ZONE PAGE
+// ═══════════════════════════════════════════════════════════
+function renderZone(fid,zc){
+  const farm=FARMS.find(f=>f.id===fid);
+  const zones=gZ(fid);
+  const zone=zones.find(z=>z.code===zc);
+  if(!zone)return;
+  const rg=gr(zone.crop);
+  const UNITS={moisture:'%',temperature:'°C',ph:'',ec:'mS/cm',nitrogen:'mg/kg',phosphorus:'mg/kg',potassium:'mg/kg'};
+  const ATTRS=['moisture','temperature','ph','ec','nitrogen','phosphorus','potassium'];
+
+  // Header
+  document.getElementById('z-badge').textContent=`${zc} · ${farm.name}`;
+  document.getElementById('z-crop').textContent=zone.crop.replace(/_/g,' ');
+  document.getElementById('z-farm').textContent=farm.name;
+  document.getElementById('z-pos').textContent=`Col ${zone.x}, Row ${zone.y}`;
+  document.getElementById('z-alc').textContent=zone.alertTypes.length;
+  document.getElementById('z-sent').textContent=zone.alertsSent;
+
+  // Readings strip
+  document.getElementById('z-readings').innerHTML=ATTRS.map(a=>{
+    const v=zone.readings[a];
+    const lo=rg[a]?.[0]||0,hi=rg[a]?.[1]||100;
+    const cls=v<lo?'lo':v>hi?'hi':'';
+    return`<div class="rc ${cls}"><div class="rc-val">${v}</div><div class="rc-unit">${UNITS[a]}</div><div class="rc-param">${a}</div></div>`;
+  }).join('');
+
+  // Alert summary table
+  const TIER_CFG={
+    CRITICAL:{color:'#c0392b',bg:'#fdecea'},
+    IMPORTANT:{color:'#e65100',bg:'#fff8e1'},
+    INFORMATIONAL:{color:'#7b1fa2',bg:'#f3e5f5'}
+  };
+  if(zone.alertTypes.length){
+    const now=new Date();
+    document.getElementById('z-alert-tbody').innerHTML=zone.alertTypes.map(at=>{
+      const tier=CRIT_AT.includes(at)?'CRITICAL':IMP_AT.includes(at)?'IMPORTANT':'INFORMATIONAL';
+      const tc=TIER_CFG[tier];
+      const dayOffset=Math.floor(Math.random()*14);
+      const fired=new Date(now-dayOffset*86400000).toLocaleDateString('en-GB',{day:'2-digit',month:'short'});
+      const cnt=Math.floor(Math.random()*8)+1;
+      return`<tr>
+        <td>${at.replace(/_/g,' ')}</td>
+        <td><span class="param-badge" style="background:${tc.bg};color:${tc.color}">${tier}</span></td>
+        <td style="font-family:var(--mono);font-weight:600">${cnt}</td>
+        <td style="font-family:var(--mono);color:var(--muted)">${fired}</td>
+      </tr>`;
+    }).join('');
+  } else {
+    document.getElementById('z-alert-tbody').innerHTML=`<tr><td colspan="4" style="color:var(--muted);font-size:11px;padding:12px 8px">No active alerts on this zone.</td></tr>`;
+  }
+
+  // Chart
+  renderZChart();
+
+  // Near zones (proximity sorted, same alert pattern)
+  const similar=zones.filter(z=>z.code!==zc&&z.alertTypes.some(at=>zone.alertTypes.includes(at)))
+    .map(z=>{const d=Math.sqrt((z.x-zone.x)**2+(z.y-zone.y)**2);return{...z,dist:d,shared:z.alertTypes.filter(at=>zone.alertTypes.includes(at))};})
+    .sort((a,b)=>a.dist-b.dist);
+  const near=similar.slice(0,6);
+  const COLORS=['#2196F3','#9C27B0','#FF9800','#4CAF50','#F44336','#00BCD4'];
+  document.getElementById('near-zones').innerHTML=near.length?near.map((z,i)=>{
+    const pl=z.dist<3?'Near':z.dist<8?'Mid':'Far';
+    const pc=z.dist<3?'pt-near':z.dist<8?'pt-mid':'pt-far';
+    return`<div class="similar-item" onclick="goZone('${z.code}')">
+      <div class="si-badge" style="background:${COLORS[i%6]}22;color:${COLORS[i%6]}">${z.code}</div>
+      <div class="si-info">
+        <div class="si-name">${z.code} — ${z.crop.replace(/_/g,' ')}</div>
+        <div class="si-sub">${z.shared.map(a=>a.replace(/_/g,' ')).join(', ')}</div>
+      </div>
+      <div style="text-align:right;flex-shrink:0">
+        <span class="prox-tag ${pc}">${pl}</span>
+        <div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:2px">${z.dist.toFixed(1)} zones</div>
+      </div>
+    </div>`;
+  }).join(''):`<div style="font-size:11px;color:var(--muted);font-family:var(--mono);padding:10px 0">No nearby zones with same pattern.</div>`;
+
+  // Group zones — zones with ANY alert (broader similarity, across whole farm)
+  const grouped=zones.filter(z=>z.code!==zc&&z.alertTypes.length>0);
+  // cluster by dominant alert type
+  const byType={};
+  grouped.forEach(z=>{const at=z.alertTypes[0]||'other';if(!byType[at])byType[at]=[];byType[at].push(z);});
+  const typeKeys=Object.keys(byType).sort((a,b)=>byType[b].length-byType[a].length);
+  document.getElementById('group-desc').textContent=`${grouped.length} zones with active alerts — grouped by primary alert type`;
+  document.getElementById('group-chips').innerHTML=typeKeys.map((k,i)=>
+    `<span class="group-chip ${i===0?'active-chip':''}" onclick="showGroup('${k}',this)">${k.replace(/_/g,' ')} (${byType[k].length})</span>`
+  ).join('');
+  if(typeKeys.length)showGroupZones(byType[typeKeys[0]],COLORS);
+  else document.getElementById('group-zones').innerHTML=`<div style="font-size:11px;color:var(--muted);font-family:var(--mono)">No other zones with alerts.</div>`;
+
+  // store for chip click
+  window._byType=byType;window._gColors=COLORS;
+
+  // Local 4×4 neighbourhood grid (new)
+  renderLocalGrid(zones, zone);
+
+  // Farm-wide mini heatmap context
+  renderMiniHeatmap(zones,zone);
+
+  // Neighbours list removed — now shown inside the local grid panel
+}
+
+function showGroup(key,el){
+  document.querySelectorAll('.group-chip').forEach(c=>c.classList.remove('active-chip'));
+  el.classList.add('active-chip');
+  showGroupZones(window._byType[key],window._gColors);
+}
+function showGroupZones(list,COLORS){
+  document.getElementById('group-zones').innerHTML=list.slice(0,10).map((z,i)=>
+    `<div class="similar-item" onclick="goZone('${z.code}')">
+      <div class="si-badge" style="background:${COLORS[i%6]}22;color:${COLORS[i%6]}">${z.code}</div>
+      <div class="si-info">
+        <div class="si-name">${z.code} — ${z.crop.replace(/_/g,' ')}</div>
+        <div class="si-sub">${z.alertTypes.join(', ').replace(/_/g,' ')}</div>
+      </div>
+      <div style="font-family:var(--mono);font-size:9px;color:var(--muted)">${z.alertCount} alerts</div>
+    </div>`
+  ).join('')+(list.length>10?`<div style="font-family:var(--mono);font-size:9px;color:var(--muted);padding:6px 0">+ ${list.length-10} more zones</div>`:'');
+}
+
+function renderLocalGrid(zones,focal){
+  // Build a spatial lookup: (x,y) -> zone
+  const byXY={};
+  zones.forEach(z=>{byXY[`${z.x},${z.y}`]=z;});
+  const maxX=Math.max(...zones.map(z=>z.x));
+  const maxY=Math.max(...zones.map(z=>z.y));
+
+  // The 4×4 window is centred on focal.  If the focal zone is within
+  // 1 cell of a wall, the window shifts inward so we never show fewer
+  // than 4 cells in any direction (unless the farm itself is smaller).
+  const HALF=1; // half of 4 = 2 cells each side, so offset = -1..+2 (4 cols total)
+  // We want columns: cx-1, cx, cx+1, cx+2  shifted to keep within bounds
+  // Then pick the window start so focal is centred as much as possible.
+  const winW=4, winH=4;
+  // Ideal: focal at col 1 (0-indexed) of the 4-col window
+  let startX=focal.x-1;
+  let startY=focal.y-1;
+  // Clamp
+  startX=Math.max(0,Math.min(startX,maxX-(winW-1)));
+  startY=Math.max(0,Math.min(startY,maxY-(winH-1)));
+
+  // Build the 4×4 matrix (row-major, top=lower y)
+  const cells=[];
+  for(let gy=startY;gy<startY+winH;gy++){
+    for(let gx=startX;gx<startX+winW;gx++){
+      const z=byXY[`${gx},${gy}`]||null;
+      cells.push({z,gx,gy,isFocal:z&&z.code===focal.code});
+    }
+  }
+
+  // Compass column labels (W col…E col)
+  const dirs=['W','','','E'];
+  document.getElementById('lg-compass').innerHTML=
+    [startX,startX+1,startX+2,startX+3].map((cx,i)=>
+      `<div class="lg-compass-label">${cx===focal.x?'◆':dirs[i]||''}</div>`
+    ).join('');
+
+  document.getElementById('lg-subtitle').textContent=
+    `Zone ${focal.code} at grid (${focal.x},${focal.y}) · window rows ${startY}–${startY+3} · cols ${startX}–${startX+3}`;
+
+  // Colour logic
+  function cellBg(z,isFocal){
+    if(isFocal) return{bg:'#0f1a0f',text:'#6fcf7a',border:'#0f1a0f'};
+    if(!z)      return{bg:'#f5f4f0',text:'#bbb',border:'#e0ddd6'};
+    const hasCrit=CRIT_AT.some(a=>z.alertTypes.includes(a));
+    const hasImp =IMP_AT.some(a=>z.alertTypes.includes(a));
+    if(hasCrit) return{bg:'#fdecea',text:'#c62828',border:'#f9a8a8'};
+    if(hasImp)  return{bg:'#fff8e1',text:'#e65100',border:'#ffcc80'};
+    if(z.alertTypes.length>0) return{bg:'#f3e5f5',text:'#7b1fa2',border:'#ce93d8'};
+    return{bg:'#e8f5e9',text:'#2e7d32',border:'#c8e6c9'};
+  }
+
+  function tierDots(z){
+    if(!z||!z.alertTypes.length) return'';
+    return z.alertTypes.map(at=>{
+      const c=CRIT_AT.includes(at)?'#c0392b':IMP_AT.includes(at)?'#ff9800':'#9c27b0';
+      return`<div class="lg-dot" style="background:${c}" title="${at.replace(/_/g,' ')}"></div>`;
+    }).join('');
+  }
+
+  document.getElementById('local-grid').innerHTML=cells.map(({z,gx,gy,isFocal})=>{
+    const {bg,text,border}=cellBg(z,isFocal);
+    if(isFocal){
+      return`<div class="lg-cell lg-focal" style="background:${bg};border-color:${border};color:${text}"
+        title="${z.code} — selected zone">
+        <div class="lg-zone-code">${z.code}</div>
+        <div class="lg-zone-crop">${z.crop.replace(/_/g,' ')}</div>
+        <div class="lg-alert-dots">${tierDots(z)}</div>
+      </div>`;
+    }
+    if(!z){
+      return`<div class="lg-cell lg-empty" style="background:${bg};border-color:${border}">
+        <div class="lg-zone-code" style="color:#ccc">—</div>
+      </div>`;
+    }
+    return`<div class="lg-cell" style="background:${bg};border-color:${border};color:${text}"
+      onclick="goZone('${z.code}')"
+      title="${z.code} · ${z.crop.replace(/_/g,' ')} · ${z.alertTypes.length} alert(s)">
+      <div class="lg-zone-code">${z.code}</div>
+      <div class="lg-zone-crop">${z.crop.replace(/_/g,' ')}</div>
+      <div class="lg-alert-dots">${tierDots(z)}</div>
+    </div>`;
+  }).join('');
+
+  // ── Local analysis ────────────────────────────────────────
+  const windowZones=cells.filter(c=>c.z&&!c.isFocal).map(c=>c.z);
+  const alertZones =windowZones.filter(z=>z.alertTypes.length>0);
+  const critZones  =windowZones.filter(z=>CRIT_AT.some(a=>z.alertTypes.includes(a)));
+  const clearZones =windowZones.filter(z=>z.alertTypes.length===0);
+  const pct=windowZones.length>0?Math.round((alertZones.length/windowZones.length)*100):0;
+
+  // Most common alert in window
+  const atCounts={};
+  windowZones.forEach(z=>z.alertTypes.forEach(at=>{atCounts[at]=(atCounts[at]||0)+1;}));
+  const dominantAT=Object.entries(atCounts).sort((a,b)=>b[1]-a[1])[0];
+
+  // Soil analysis recommendation
+  let advice='', adviceCls='pb-ok';
+  if(critZones.length>=2){
+    advice='⚠ Multiple critical zones adjacent. Recommend immediate soil sampling across this quadrant.';
+    adviceCls='pb-crit';
+  } else if(pct>=60){
+    advice='Alert density high in this area. Consider zone-level irrigation or pH amendment sweep.';
+    adviceCls='pb-imp';
+  } else if(pct>=30){
+    advice='Moderate alert clustering. Monitor trend over 3–5 days before intervention.';
+    adviceCls='pb-imp';
+  } else if(pct>0){
+    advice='Low surrounding alert density. Issue likely localised to selected zone.';
+    adviceCls='pb-ok';
+  } else {
+    advice='Surrounding zones are clear. Issue is isolated to this zone only.';
+    adviceCls='pb-ok';
+  }
+
+  document.getElementById('lg-analysis').innerHTML=`
+    <div class="lg-analysis-title">Local Area Intelligence</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+      <span class="lg-tag" style="background:#f5f5f5;color:#555">${windowZones.length} surrounding zones</span>
+      <span class="lg-tag" style="background:#fdecea;color:#c62828">${critZones.length} critical</span>
+      <span class="lg-tag" style="background:#fff8e1;color:#e65100">${alertZones.length} with alerts</span>
+      <span class="lg-tag" style="background:#e8f5e9;color:#2e7d32">${clearZones.length} clear</span>
+    </div>
+    ${dominantAT?`<div style="font-size:10px;margin-bottom:5px">Dominant issue: <strong>${dominantAT[0].replace(/_/g,' ')}</strong> (${dominantAT[1]} zones)</div>`:''}
+    <div class="param-badge ${adviceCls}" style="font-size:9px;white-space:normal;line-height:1.4;display:block;border-radius:4px;padding:5px 8px">${advice}</div>
+  `;
+}
+
+function renderMiniHeatmap(zones,focal){
+  const grid=document.getElementById('z-mini-hm');
+  const panel=grid.closest('.zpanel');
+  const avW=(panel?.clientWidth||300)-32;
+  const avH=200;
+  const n=zones.length;
+  const {size,cols}=hmCellSize(n,avW,avH);
+  const gap=size>=4?1:0;
+  const rows=Math.ceil(n/cols);
+  grid.style.gridTemplateColumns=`repeat(${cols},${size}px)`;
+  grid.style.gap=`${gap}px`;
+  grid.style.height=`${rows*size+(rows-1)*gap}px`;
+  const maxC=Math.max(...zones.map(z=>z.alertCount),1);
+  const br=size>=5?2:size>=3?1:0;
+  grid.innerHTML=zones.map(z=>{
+    const r=Math.min(1,z.alertCount/maxC);
+    const isFocal=z.code===focal.code;
+    const bg=isFocal?'#0f1a0f'
+      :r<.01?'#e8f5e9'
+      :r<.5?`hsl(${Math.round(80-r*60)},70%,75%)`
+      :`hsl(5,75%,${Math.round(55+r*15)}%)`;
+    return`<div class="zc"
+      style="background:${bg};width:${size}px;height:${size}px;border-radius:${br}px;${isFocal?'outline:2px solid #0f1a0f;outline-offset:1px;':''}"
+      onclick="goZone('${z.code}')"></div>`;
+  }).join('');
+  document.getElementById('z-mini-lbl').textContent=
+    `${focal.code} highlighted · ${n} zones · ${cols}×${rows} · ${size}px cells`;
+}
+
+function onZAT(){
+  const at=document.getElementById('z-at').value;
+  const MAP={low_moisture:'moisture',high_moisture:'moisture',low_ph:'ph',high_ph:'ph',
+    low_nitrogen:'nitrogen',high_nitrogen:'nitrogen',low_phosphorus:'phosphorus',
+    low_potassium:'potassium',high_temperature:'temperature',low_temperature:'temperature',
+    high_ec:'ec',low_ec:'ec'};
+  if(MAP[at])document.getElementById('z-attr').value=MAP[at];
+  renderZChart();
+}
+
+function renderZChart(){
+  const zones=gZ(ST.farm);
+  const zone=zones.find(z=>z.code===ST.zone);
+  if(!zone)return;
+  const attr=document.getElementById('z-attr').value;
+  const {days,optMin,optMax}=gen30D(zone,attr);
+  const pointBg=days.map(d=>d.isAlert?'rgba(192,57,43,.9)':'rgba(58,125,68,.7)');
+  const pointR=days.map(d=>d.isAlert?5:3);
+  if(ST.zch)ST.zch.destroy();
+  const ctx=document.getElementById('z-chart').getContext('2d');
+  ST.zch=new Chart(ctx,{
+    type:'line',
+    data:{labels:days.map(d=>d.date),datasets:[
+      {label:attr,data:days.map(d=>d.val),borderColor:'#3a7d44',backgroundColor:'rgba(58,125,68,.07)',
+       borderWidth:2,pointBackgroundColor:pointBg,pointRadius:pointR,tension:.3,fill:true},
+      {label:'Min',data:Array(30).fill(optMin),borderColor:'rgba(26,104,150,.45)',borderWidth:1,borderDash:[4,4],pointRadius:0,fill:false},
+      {label:'Max',data:Array(30).fill(optMax),borderColor:'rgba(192,57,43,.35)',borderWidth:1,borderDash:[4,4],pointRadius:0,fill:false},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:true,labels:{font:{size:9},boxWidth:16}},
+        tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.parsed.y}`}}},
+      scales:{x:{ticks:{font:{size:9},maxTicksLimit:10},grid:{color:'rgba(0,0,0,.04)'}},
+        y:{ticks:{font:{size:9}},grid:{color:'rgba(0,0,0,.04)'}}}}
+  });
+  const n=days.filter(d=>d.isAlert).length;
+  const on=document.getElementById('occ-note');
+  if(n>0){on.style.display='flex';document.getElementById('occ-txt').textContent=`${n} out-of-range readings in 30 days for ${attr}`;}
+  else on.style.display='none';
+  const UNITS={moisture:'%',temperature:'°C',ph:'',ec:'mS/cm',nitrogen:'mg/kg',phosphorus:'mg/kg',potassium:'mg/kg'};
+  document.getElementById('opt-info').innerHTML=`Optimal for <strong>${zone.crop}</strong>: ${optMin}–${optMax} ${UNITS[attr]||''}`;
+}
+
+// ═══════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded',initHome);
+
+// Re-render heatmap on window resize so cells always fill the viewport
+let _resizeTimer;
+window.addEventListener('resize',()=>{
+  clearTimeout(_resizeTimer);
+  _resizeTimer=setTimeout(()=>{
+    if(ST.page==='farm' && ST.fv==='heatmap' && ST.farm) renderHeatmap(ST.farm);
+    if(ST.page==='zone' && ST.farm) {
+      const zones=gZ(ST.farm);
+      const zone=zones.find(z=>z.code===ST.zone);
+      if(zone){renderMiniHeatmap(zones,zone);renderLocalGrid(zones,zone);}
+    }
+  },120);
+});
+</script>
+</body>
+</html>
